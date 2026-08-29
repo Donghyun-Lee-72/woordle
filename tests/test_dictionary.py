@@ -11,6 +11,7 @@ from woordle.dictionary import (
     _exists_in_wiktionary,
     _has_exact_entry,
     _query_wiktionary_once,
+    validate_dictionary_word,
 )
 
 
@@ -53,6 +54,15 @@ def test_exact_title_and_language_marker_are_both_required():
     assert not _has_exact_entry(
         {"query": {"pages": [{"title": "house", "missing": True}]}}, "house", "en"
     )
+
+
+def test_missing_dictionary_word_uses_plain_language(monkeypatch):
+    async def missing(_word, _language):
+        return False
+
+    monkeypatch.setattr("woordle.dictionary._exists_in_wiktionary", missing)
+    with pytest.raises(ValueError, match="^사전에 없는 단어예요!$"):
+        asyncio.run(validate_dictionary_word("zzzzz", "en", 5))
 
 
 def _install_worker_fetch(monkeypatch, response):

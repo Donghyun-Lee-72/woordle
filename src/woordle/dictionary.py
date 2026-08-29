@@ -245,5 +245,5 @@ async def validate_dictionary_word(
     if word in seed:
         return ValidatedWord(word, tokens, "development-seed")
     if not await _exists_in_wiktionary(word, language):
-        raise ValueError("해당 언어의 Wiktionary 표제어가 아니에요.")
+        raise ValueError("사전에 없는 단어예요!")
     return ValidatedWord(word, tokens, "wiktionary")

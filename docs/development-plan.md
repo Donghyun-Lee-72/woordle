@@ -49,7 +49,7 @@
 
 ## Deployment readiness slice 1: Durable Object room expiry and expired clients — 완료
 
-- `lobby`와 `playing`은 마지막 상태 변경 뒤 30분, `finished`는 10분 뒤 만료한다. 생성부터 6시간이 지나면 최근 활동과 관계없이 만료한다.
+- `lobby`, `playing`, `finished`는 마지막 상태 변경 뒤 3분에 만료한다. 생성부터 6시간이 지나면 최근 활동과 관계없이 만료한다.
 - 생성, 참여, 단어 제출, 추측 제출만 활동을 갱신한다. view, socket ticket/upgrade, socket ping은 갱신하지 않는다.
 - 이전 storage에 `last_activity_at`가 없으면 `created_at`를 안전한 기본값으로 복원한다.
 - 저장 뒤 목표 alarm 시각이 바뀐 경우에만 `setAlarm`한다. 이른 alarm callback은 현재 목표로 다시 예약하고, 만료 callback은 모든 socket을 `4001 ROOM_EXPIRED`로 닫은 뒤 `deleteAll()` 한다.

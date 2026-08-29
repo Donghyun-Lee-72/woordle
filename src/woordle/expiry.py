@@ -8,8 +8,8 @@ from typing import Literal
 
 RoomPhase = Literal["lobby", "playing", "finished"]
 
-IDLE_TTL_MS = 30 * 60 * 1000
-FINISHED_TTL_MS = 10 * 60 * 1000
+IDLE_TTL_MS = 3 * 60 * 1000
+FINISHED_TTL_MS = 3 * 60 * 1000
 HARD_LIFETIME_MS = 6 * 60 * 60 * 1000
 
 

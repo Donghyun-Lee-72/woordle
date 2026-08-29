@@ -10,15 +10,15 @@ from woordle.expiry import (
 )
 
 
-def test_lobby_and_playing_expire_after_thirty_minutes_of_activity():
+def test_lobby_and_playing_expire_after_three_minutes_of_activity():
     policy = ExpiryPolicy()
-    assert expiry_at(10, 100, "lobby", policy) == 1_800_100
-    assert expiry_at(10, 100, "playing", policy) == 1_800_100
+    assert expiry_at(10, 100, "lobby", policy) == 180_100
+    assert expiry_at(10, 100, "playing", policy) == 180_100
 
 
-def test_finished_room_expires_after_ten_minutes_and_at_the_boundary():
-    assert not is_expired(0, 100, "finished", 600_099)
-    assert is_expired(0, 100, "finished", 600_100)
+def test_finished_room_expires_after_three_minutes_and_at_the_boundary():
+    assert not is_expired(0, 100, "finished", 180_099)
+    assert is_expired(0, 100, "finished", 180_100)
 
 
 def test_hard_lifetime_wins_over_recent_activity():
