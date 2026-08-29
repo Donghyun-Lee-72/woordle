@@ -8,7 +8,7 @@ import secrets
 from dataclasses import dataclass
 
 TICKET_TTL_MS = 30_000
-SOCKET_PROTOCOL_PREFIX = "woordle.v1."
+SOCKET_PROTOCOL_PREFIX = "roundword.v1."
 
 
 def client_frame_reply(message: object) -> str | None:

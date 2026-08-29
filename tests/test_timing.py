@@ -2,9 +2,9 @@
 
 import pytest
 
-from woordle.models import Guess, PartySeat, RoomConfig, RoomState
-from woordle.timing import MAX_GUESS_ELAPSED_MS, rank_by_finish_elapsed_ms, validate_elapsed_ms
-from woordle.views import public_room_view
+from roundword.models import Guess, PartySeat, RoomConfig, RoomState
+from roundword.timing import MAX_GUESS_ELAPSED_MS, rank_by_finish_elapsed_ms, validate_elapsed_ms
+from roundword.views import public_room_view
 
 
 def test_validate_elapsed_ms_requires_integer_and_range():

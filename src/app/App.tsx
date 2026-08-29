@@ -7,8 +7,8 @@ import { clampFiniteNumber, formatElapsed, MAX_GUESS_ELAPSED_MS } from "./timing
 import { useRoomSocket } from "./useRoomSocket";
 
 type HomeMode = "home" | "create" | "join";
-const SESSION_KEY = "woordle-session";
-const ROUND_STORAGE_PREFIX = "woordle-round-start";
+const SESSION_KEY = "roundword-session";
+const ROUND_STORAGE_PREFIX = "roundword-round-start";
 const START_REVEAL_MS = 1_200;
 
 function readSession(): Session | undefined {
@@ -256,7 +256,7 @@ export function App() {
   return (
     <main className="app-shell">
       <header className="topbar">
-        <button className="wordmark" type="button" onClick={leaveLocal} aria-label="Woordle 홈">Woordle<span>.</span></button>
+        <button className="wordmark" type="button" onClick={leaveLocal} aria-label="RoundWord 홈">RoundWord<span>.</span></button>
         <div className="help-anchor">
           <span className="help-tooltip">게임 방법</span>
           <button className="help-button" type="button" aria-label="게임 방법 열기" onClick={() => setHelpOpen(true)}><QuestionMark size={18} weight="bold" /></button>

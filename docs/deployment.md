@@ -2,7 +2,7 @@
 
 ## 1) Staging deploy
 
-Staging is configured in `wrangler.jsonc` as `env.staging` (`name: woordle-staging`).
+Staging is configured in `wrangler.jsonc` as `env.staging` (`name: roundword-staging`).
 
 ```bash
 npm run build
@@ -65,7 +65,7 @@ curl -sS -w "\\nHTTP %{http_code}\\n" \
 
 ## 3) Production deploy
 
-Production is served from `https://woordle.donghyunlee.me`, and the production
+Production is served from `https://roundword.donghyunlee.me`, and the production
 configuration binds this custom domain directly.
 
 Deploy production with the default production environment:
@@ -99,7 +99,7 @@ uv run pywrangler rollback --env "" <version-id>
 To remove staging-only resources after validation:
 
 ```bash
-uv run pywrangler delete woordle-staging --env staging
+uv run pywrangler delete roundword-staging --env staging
 ```
 
-If CLI access is unavailable, use Cloudflare dashboard: delete **woordle-staging** service and confirm no staging Durable Object alarms remain.
+If CLI access is unavailable, use Cloudflare dashboard: delete **roundword-staging** service and confirm no staging Durable Object alarms remain.

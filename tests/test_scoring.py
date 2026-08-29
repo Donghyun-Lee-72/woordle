@@ -1,7 +1,7 @@
 """Tests for duplicate-aware Wordle marks."""
 
-from woordle.hangul import tokenize_korean
-from woordle.scoring import is_solved, score_tokens
+from roundword.hangul import tokenize_korean
+from roundword.scoring import is_solved, score_tokens
 
 
 def test_exact_matches_consume_repeated_tokens_first() -> None:

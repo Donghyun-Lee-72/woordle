@@ -34,7 +34,7 @@ export function useRoomSocket(session: Session | undefined, onRoom: (room: RoomV
         const { ticket } = await api.socketTicket(session);
         if (disposed || expired) return;
         const protocol = location.protocol === "https:" ? "wss:" : "ws:";
-        socket = new WebSocket(`${protocol}//${location.host}/api/rooms/${session.roomCode}/socket`, [`woordle.v1.${ticket}`]);
+        socket = new WebSocket(`${protocol}//${location.host}/api/rooms/${session.roomCode}/socket`, [`roundword.v1.${ticket}`]);
         socket.onopen = () => { attempts = 0; stopRecovery(); };
         socket.onmessage = (event) => {
           try { const frame = JSON.parse(String(event.data)) as SocketFrame; if (frame.type === "room_snapshot" && frame.v === 1) onRoom(frame.room); } catch { /* Ignore malformed frames. */ }

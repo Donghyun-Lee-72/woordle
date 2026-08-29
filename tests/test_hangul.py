@@ -2,7 +2,7 @@
 
 import pytest
 
-from woordle.hangul import normalize_english_word, tokenize_korean, tokenize_word
+from roundword.hangul import normalize_english_word, tokenize_korean, tokenize_word
 
 
 @pytest.mark.parametrize(

@@ -6,7 +6,7 @@ from urllib.parse import parse_qs
 
 import pytest
 
-from woordle.dictionary import (
+from roundword.dictionary import (
     DictionaryUnavailable,
     _exists_in_wiktionary,
     _has_exact_entry,
@@ -60,7 +60,7 @@ def test_missing_dictionary_word_uses_plain_language(monkeypatch):
     async def missing(_word, _language):
         return False
 
-    monkeypatch.setattr("woordle.dictionary._exists_in_wiktionary", missing)
+    monkeypatch.setattr("roundword.dictionary._exists_in_wiktionary", missing)
     with pytest.raises(ValueError, match="^사전에 없는 단어예요!$"):
         asyncio.run(validate_dictionary_word("zzzzz", "en", 5))
 
@@ -122,7 +122,7 @@ def test_wiktionary_request_is_post_and_discloses_only_title_and_api_parameters(
     url, options = calls[0]
     assert url == "https://en.wiktionary.org/w/api.php"
     assert options["method"] == "POST"
-    assert options["headers"]["user-agent"].startswith("Woordle/")
+    assert options["headers"]["user-agent"].startswith("RoundWord/")
     assert set(parse_qs(options["body"])) == {
         "action",
         "format",

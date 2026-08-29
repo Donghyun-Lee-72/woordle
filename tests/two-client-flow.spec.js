@@ -34,7 +34,7 @@ test('local two-client flow for overlay/input gating, timing, ranking, and secre
 
   await expect(pageA.locator('.room-code span')).toBeVisible({ timeout: 8000 });
   const code = (await pageA.locator('.room-code span').innerText()).trim();
-  const sessionA = await pageA.evaluate(() => JSON.parse(localStorage.getItem('woordle-session') || 'null'));
+  const sessionA = await pageA.evaluate(() => JSON.parse(localStorage.getItem('roundword-session') || 'null'));
 
   await pageB.goto('/');
   const sessionBFromJoin = await pageB.evaluate(async ({ code }) => {
@@ -45,7 +45,7 @@ test('local two-client flow for overlay/input gating, timing, ranking, and secre
     });
     const payload = await response.json();
     if (!response.ok) return null;
-    localStorage.setItem('woordle-session', JSON.stringify(payload.session));
+    localStorage.setItem('roundword-session', JSON.stringify(payload.session));
     return payload.session;
   }, { code });
   await pageB.reload();
@@ -91,7 +91,7 @@ test('local two-client flow for overlay/input gating, timing, ranking, and secre
   await expect(inputB).toBeEnabled();
 
   const key = await pageA.evaluate(() => {
-    return Object.keys(sessionStorage).find((value) => value.startsWith('woordle-round-start:')) || null;
+    return Object.keys(sessionStorage).find((value) => value.startsWith('roundword-round-start:')) || null;
   });
   expect(key).not.toBeNull();
   const startedAt = await pageA.evaluate((keyName) => sessionStorage.getItem(keyName), key);

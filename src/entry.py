@@ -1,4 +1,4 @@
-"""Cloudflare Python Worker entry point for the Woordle HTTP API."""
+"""Cloudflare Python Worker entry point for the RoundWord HTTP API."""
 
 from __future__ import annotations
 
@@ -9,9 +9,9 @@ from urllib.parse import urlparse
 
 from workers import Response, WorkerEntrypoint
 
-from woordle.action_validation import validate_action_input
-from woordle.dictionary import DictionaryUnavailable, validate_dictionary_word
-from woordle.room import Room
+from roundword.action_validation import validate_action_input
+from roundword.dictionary import DictionaryUnavailable, validate_dictionary_word
+from roundword.room import Room
 
 
 def _json_response(payload: object, status: int = 200) -> Response:
@@ -139,7 +139,7 @@ class Default(WorkerEntrypoint):
                 return _json_response(
                     {
                         "ok": True,
-                        "service": "woordle-python",
+                        "service": "roundword-python",
                         "dictionary": {
                             "provider": "wikimedia-wiktionary",
                             "hosts": {"ko": "ko.wiktionary.org", "en": "en.wiktionary.org"},

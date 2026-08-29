@@ -1,9 +1,9 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "woordle",
+  "name": "roundword",
   "main": "src/entry.py",
   "workers_dev": false,
-  "routes": [{ "pattern": "woordle.donghyunlee.me", "custom_domain": true }],
+  "routes": [{ "pattern": "roundword.donghyunlee.me", "custom_domain": true }],
   "compatibility_date": "2026-08-25",
   "compatibility_flags": ["python_workers"],
   "assets": {
@@ -18,7 +18,7 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
   "env": {
     "staging": {
-      "name": "woordle-staging",
+      "name": "roundword-staging",
       "vars": {
         "ROOM_IDLE_TTL_MS": "60000",
         "ROOM_FINISHED_TTL_MS": "60000",

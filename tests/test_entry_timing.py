@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 
-from woordle.action_validation import validate_action_input
+from roundword.action_validation import validate_action_input
 
 
 def test_invalid_elapsed_skips_dictionary_validation():

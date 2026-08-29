@@ -1,5 +1,5 @@
 [project]
-name = "woordle"
+name = "roundword"
 version = "0.1.0"
 description = "A party-scoped multiplayer Wordle for Korean jamo and English words"
 readme = "README.md"

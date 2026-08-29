@@ -1,4 +1,4 @@
-"""Durable Object state machine for one Woordle room."""
+"""Durable Object state machine for one RoundWord room."""
 
 from __future__ import annotations
 

@@ -1,6 +1,6 @@
-# Woordle
+# RoundWord
 
-Woordle은 친구들이 각자 낸 단어를 서로 무작위로 배정받아 푸는 2명부터 9명용 멀티플레이 Wordle입니다. 한글 모드는 음절 수가 아니라 24개 기본 자모 토큰 수로 판을 만듭니다.
+RoundWord는 친구들이 각자 낸 단어를 서로 무작위로 배정받아 푸는 2명부터 9명용 멀티플레이 Wordle입니다. 한글 모드는 음절 수가 아니라 24개 기본 자모 토큰 수로 판을 만듭니다.
 
 > 현재 상태: 로컬 수직 MVP. 한 게임의 생성, 참여, 단어 제출, 배정, 추측, Hibernation WebSocket snapshot 전송이 동작합니다.
 > 타이머는 클라이언트 기준으로만 동작하고 라운드별 순위/DNF는 공개된 로컬 측정값으로 산정합니다.
@@ -36,7 +36,7 @@ Cloudflare Python Workers는 2026년 8월 현재 beta입니다. Durable Objects�
 필수 도구는 Node.js 24 이상, npm, [uv](https://docs.astral.sh/uv/)입니다.
 
 ```bash
-cd woordle
+cd roundword
 npm install
 uv sync
 npm run dev:edge
@@ -46,7 +46,7 @@ npm run dev:edge
 
 프런트엔드만 빠르게 확인하려면 `npm run dev`를 사용합니다. 이 경우 API는 따로 실행되지 않습니다.
 
-운영 서비스는 [woordle.donghyunlee.me](https://woordle.donghyunlee.me)에서 제공합니다.
+운영 서비스는 [roundword.donghyunlee.me](https://roundword.donghyunlee.me)에서 제공합니다.
 
 ## 사전 검증
 
@@ -65,7 +65,7 @@ npm run check
 ```text
 src/
   entry.py             Cloudflare Python Worker HTTP 진입점
-  woordle/             순수 규칙, 사전 어댑터, Durable Object
+  roundword/           순수 규칙, 사전 어댑터, Durable Object
   app/                 React 브라우저 UI
 tests/                 Python 규칙 회귀 테스트
 docs/

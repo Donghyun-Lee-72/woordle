@@ -12,7 +12,7 @@ from .hangul import normalize_word, tokenize_word
 
 WIKTIONARY_TIMEOUT_MS = 4_000
 WIKTIONARY_ATTEMPTS = 2
-WIKTIONARY_USER_AGENT = "Woordle/0.1 dictionary-validation (https://woordle.donghyunlee.me)"
+WIKTIONARY_USER_AGENT = "RoundWord/0.1 dictionary-validation (https://roundword.donghyunlee.me)"
 WIKTIONARY_HOSTS = {
     "ko": "https://ko.wiktionary.org/w/api.php",
     "en": "https://en.wiktionary.org/w/api.php",

@@ -1,4 +1,4 @@
-from woordle.expiry import (
+from roundword.expiry import (
     FINISHED_TTL_MS,
     HARD_LIFETIME_MS,
     IDLE_TTL_MS,

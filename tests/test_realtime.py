@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from woordle.models import Guess, PartySeat, RoomConfig, RoomState, backfill_playing_round_id
-from woordle.realtime import (
+from roundword.models import Guess, PartySeat, RoomConfig, RoomState, backfill_playing_round_id
+from roundword.realtime import (
     TICKET_TTL_MS,
     client_frame_reply,
     close_reply,
@@ -13,7 +13,7 @@ from woordle.realtime import (
     snapshot_frame,
     socket_protocol,
 )
-from woordle.views import public_room_view
+from roundword.views import public_room_view
 
 
 def test_ticket_is_one_use_and_never_stores_its_plaintext():
@@ -30,11 +30,11 @@ def test_ticket_is_one_use_and_never_stores_its_plaintext():
     [
         None,
         "",
-        "woordle.v1.",
-        "woordle.v1.a,b",
+        "roundword.v1.",
+        "roundword.v1.a,b",
         "other.ticket",
-        "woordle.v1.bad=",
-        "woordle.v1.two words",
+        "roundword.v1.bad=",
+        "roundword.v1.two words",
     ],
 )
 def test_socket_protocol_parser_rejects_non_single_or_malformed_protocol(value):
@@ -43,7 +43,7 @@ def test_socket_protocol_parser_rejects_non_single_or_malformed_protocol(value):
 
 def test_socket_protocol_parser_only_accepts_the_versioned_ticket_token():
     ticket = "Abcdef0123_-"
-    assert socket_protocol(ticket) == "woordle.v1.Abcdef0123_-"
+    assert socket_protocol(ticket) == "roundword.v1.Abcdef0123_-"
     assert parse_socket_protocol(socket_protocol(ticket)) == ticket
 
 

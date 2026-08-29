@@ -2,7 +2,7 @@
 
 ## 목표
 
-Woordle은 사용자의 물리 서버에 상시 게임 프로세스를 두지 않고 Cloudflare 엣지에서 작은 친구방을 운영한다. 방마다 상태 변경을 한곳에서 직렬 처리하고, 비밀 단어와 전체 배정표는 게임 종료 전 브라우저에 보내지 않는다.
+RoundWord는 사용자의 물리 서버에 상시 게임 프로세스를 두지 않고 Cloudflare 엣지에서 작은 친구방을 운영한다. 방마다 상태 변경을 한곳에서 직렬 처리하고, 비밀 단어와 전체 배정표는 게임 종료 전 브라우저에 보내지 않는다.
 
 ```mermaid
 flowchart LR
@@ -58,7 +58,7 @@ flowchart LR
 ## WebSocket 연결
 
 1. resume token으로 30초 유효한 1회용 socket ticket을 HTTPS로 받는다.
-2. 브라우저는 query 없는 `/socket`에 `Sec-WebSocket-Protocol: woordle.v1.<ticket>` 하나로 방 Durable Object에 WebSocket을 연결한다.
+2. 브라우저는 query 없는 `/socket`에 `Sec-WebSocket-Protocol: roundword.v1.<ticket>` 하나로 방 Durable Object에 WebSocket을 연결한다.
 3. 서버는 ticket을 즉시 소모하고 socket attachment에 임시 `partySeatId`만 저장한다.
 4. Hibernation 뒤에는 attachment와 storage snapshot으로 연결 상태를 복구한다.
 5. 재접속 시 새 ticket과 최신 `room_snapshot`을 사용한다.

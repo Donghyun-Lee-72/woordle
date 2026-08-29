@@ -124,10 +124,10 @@ Authorization: Bearer <resume token>
 ```text
 GET /api/rooms/{code}/socket
 Upgrade: websocket
-Sec-WebSocket-Protocol: woordle.v1.<opaque token>
+Sec-WebSocket-Protocol: roundword.v1.<opaque token>
 
 101 Switching Protocols
-Sec-WebSocket-Protocol: woordle.v1.<opaque token>
+Sec-WebSocket-Protocol: roundword.v1.<opaque token>
 401: 누락, 만료, 재사용
 ```
 
@@ -175,14 +175,14 @@ open or hibernated -> closed -> new ticket -> connecting
 
 ### 파일별 변경
 
-- `src/woordle/realtime.py` 신규
+- `src/roundword/realtime.py` 신규
   - `TicketRecord`
   - 시간 주입형 ticket 발급·소비·정리 순수 함수
   - versioned snapshot frame 생성
-- `src/woordle/models.py`
+- `src/roundword/models.py`
   - `RoomState.tickets` 추가
   - ticket 필드가 없는 기존 storage를 빈 값으로 복원
-- `src/woordle/room.py`
+- `src/roundword/room.py`
   - `issue_socket_ticket` RPC
   - WebSocket upgrade용 `fetch`
   - Hibernation callback과 좌석별 `_broadcast`

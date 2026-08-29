@@ -1,4 +1,4 @@
-"""Pure Python rules and state transitions for the Woordle game."""
+"""Pure Python rules and state transitions for the RoundWord game."""
 
 from .assignment import random_derangement
 from .hangul import normalize_word, tokenize_korean, tokenize_word

@@ -1,6 +1,6 @@
 """Tests for fair party-seat word assignment."""
 
-from woordle.assignment import random_derangement
+from roundword.assignment import random_derangement
 
 
 def test_every_supported_room_size_has_no_self_assignment() -> None:
