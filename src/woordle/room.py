@@ -278,18 +278,6 @@ class Room(DurableObject):
             return self._result({"error": "세션이 유효하지 않아요."}, 401)
         if room.phase != "lobby":
             return self._result({"error": "지금은 단어를 바꿀 수 없어요."}, 409)
-        if any(
-            seat.seat_id != self_seat.seat_id and (seat.word == word or seat.tokens == tokens)
-            for seat in room.seats
-        ):
-            return self._result(
-                {
-                    "error": "이 단어는 사용할 수 없어요. 다른 단어를 골라 주세요.",
-                    "code": "WORD_UNAVAILABLE",
-                },
-                409,
-            )
-
         self_seat.word = word
         self_seat.tokens = tokens
         if len(room.seats) == room.config.player_limit and all(seat.tokens for seat in room.seats):
