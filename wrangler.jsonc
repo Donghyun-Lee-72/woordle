@@ -1,0 +1,40 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "woordle",
+  "main": "src/entry.py",
+  "workers_dev": false,
+  "routes": [{ "pattern": "woordle.donghyunlee.me", "custom_domain": true }],
+  "compatibility_date": "2026-08-25",
+  "compatibility_flags": ["python_workers"],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "Room" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "env": {
+    "staging": {
+      "name": "woordle-staging",
+      "vars": {
+        "ROOM_IDLE_TTL_MS": "60000",
+        "ROOM_FINISHED_TTL_MS": "60000",
+        "ROOM_HARD_LIFETIME_MS": "300000"
+      },
+      "assets": {
+        "directory": "./dist",
+        "binding": "ASSETS",
+        "not_found_handling": "single-page-application",
+        "run_worker_first": ["/api/*"]
+      },
+      "durable_objects": {
+        "bindings": [{ "name": "ROOMS", "class_name": "Room" }]
+      },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+    }
+  },
+  "observability": { "enabled": true }
+}
