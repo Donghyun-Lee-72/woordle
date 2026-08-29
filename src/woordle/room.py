@@ -283,7 +283,11 @@ class Room(DurableObject):
             for seat in room.seats
         ):
             return self._result(
-                {"error": "다른 참가자가 같은 단어 또는 같은 자모 배열을 냈어요."}, 409
+                {
+                    "error": "이 단어는 사용할 수 없어요. 다른 단어를 골라 주세요.",
+                    "code": "WORD_UNAVAILABLE",
+                },
+                409,
             )
 
         self_seat.word = word
