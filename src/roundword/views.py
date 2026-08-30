@@ -17,7 +17,7 @@ def public_room_view(room: RoomState, self_seat: PartySeat) -> dict[str, object]
     """Return only the state that the requesting participant may see."""
     ranks = rank_by_finish_elapsed_ms(room.seats)
     winner_count = sum(1 for seat in room.seats if _seat_solved(seat) and seat.finished)
-    return {
+    result = {
         "code": room.code,
         "phase": room.phase,
         "config": room.config.to_client(),
@@ -44,3 +44,22 @@ def public_room_view(room: RoomState, self_seat: PartySeat) -> dict[str, object]
             for index, seat in enumerate(room.seats)
         ],
     }
+    if room.phase == "finished":
+        names = {seat.seat_id: seat.name for seat in room.seats}
+        result["results"] = [
+            {
+                "seatId": seat.seat_id,
+                "name": seat.name,
+                "answerOwnerName": names.get(seat.answer_seat_id or "", ""),
+                "answer": next(
+                    (answer.word for answer in room.seats if answer.seat_id == seat.answer_seat_id),
+                    None,
+                ),
+                "guesses": [guess.to_client() for guess in seat.guesses],
+                "outcome": "solved" if _seat_solved(seat) else "exhausted",
+                "finishElapsedMs": seat.finish_elapsed_ms,
+                "rank": ranks.get(seat.seat_id),
+            }
+            for seat in room.seats
+        ]
+    return result

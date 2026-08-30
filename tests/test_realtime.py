@@ -153,6 +153,48 @@ def test_three_seat_snapshot_frames_are_isolated_per_participant():
         assert all("selfLastElapsedMs" not in player for player in frame["room"]["players"])
 
 
+def test_finished_snapshot_reveals_round_answers_and_guess_records():
+    seats = [
+        PartySeat(
+            "seat-a",
+            "A",
+            "token-a",
+            "apple",
+            list("apple"),
+            "seat-b",
+            [Guess("table", list("table"), ["correct"] * 5)],
+            finished=True,
+            solved=True,
+            finish_elapsed_ms=1_200,
+        ),
+        PartySeat(
+            "seat-b",
+            "B",
+            "token-b",
+            "table",
+            list("table"),
+            "seat-a",
+            [Guess("grape", list("grape"), ["absent"] * 5)],
+            finished=True,
+            finish_elapsed_ms=2_000,
+        ),
+    ]
+    room = RoomState("1234", "finished", RoomConfig("en", 2, 5), seats, 1, round_id="round-1")
+
+    view = public_room_view(room, seats[0])
+    results = {result["seatId"]: result for result in view["results"]}
+    assert results["seat-a"]["answerOwnerName"] == "B"
+    assert results["seat-a"]["answer"] == "table"
+    assert results["seat-a"]["guesses"] == [seats[0].guesses[0].to_client()]
+    assert results["seat-b"]["answer"] == "apple"
+
+
+def test_playing_snapshot_does_not_expose_finished_result_shape():
+    seat = PartySeat("seat-a", "A", "token", "apple", list("apple"))
+    room = RoomState("1234", "playing", RoomConfig("en", 2, 5), [seat], 1)
+    assert "results" not in public_room_view(room, seat)
+
+
 @pytest.mark.parametrize("message", ["{}", '{"type":"unknown"}', "not json", 7])
 def test_unknown_client_frames_have_no_reply_or_state_effect(message):
     assert client_frame_reply(message) is None

@@ -26,6 +26,13 @@ export const api = {
   view: (session: Session) => request<RoomView>(`/api/rooms/${session.roomCode}`, {}, session.token),
   socketTicket: (session: Session) => request<SocketTicket>(`/api/rooms/${session.roomCode}/socket-ticket`, { method: "POST" }, session.token),
   word: (session: Session, word: string) => request<RoomView>(`/api/rooms/${session.roomCode}/word`, { method: "POST", body: JSON.stringify({ word }) }, session.token),
+  start: (session: Session) => request<RoomView>(`/api/rooms/${session.roomCode}/start`, { method: "POST" }, session.token),
+  nextRound: (session: Session) => request<RoomView>(`/api/rooms/${session.roomCode}/next-round`, { method: "POST" }, session.token),
+  playerLimit: (session: Session, playerLimit: number) => request<RoomView>(
+    `/api/rooms/${session.roomCode}/player-limit`,
+    { method: "PATCH", body: JSON.stringify({ playerLimit }) },
+    session.token,
+  ),
   guess: (session: Session, word: string, elapsedMs: number) =>
     request<RoomView>(
       `/api/rooms/${session.roomCode}/guess`,

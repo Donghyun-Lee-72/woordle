@@ -165,6 +165,24 @@ class Default(WorkerEntrypoint):
                     return await self._socket(request, code)
                 if len(parts) == 4 and parts[3] in {"word", "guess"} and method == "POST":
                     return await self._validated_action(request, code, parts[3])
+                if len(parts) == 4 and parts[3] == "start" and method == "POST":
+                    payload, status = _unpack_room_result(
+                        await self._room(code).start_round(self._token(request))
+                    )
+                    return _json_response(payload, status)
+                if len(parts) == 4 and parts[3] == "next-round" and method == "POST":
+                    payload, status = _unpack_room_result(
+                        await self._room(code).next_round(self._token(request))
+                    )
+                    return _json_response(payload, status)
+                if len(parts) == 4 and parts[3] == "player-limit" and method == "PATCH":
+                    body = await _request_json(request)
+                    payload, status = _unpack_room_result(
+                        await self._room(code).set_player_limit(
+                            self._token(request), int(body.get("playerLimit", 0))
+                        )
+                    )
+                    return _json_response(payload, status)
             if path.startswith("/api/"):
                 return _json_response({"error": "요청을 찾지 못했어요."}, 404)
             return await self.env.ASSETS.fetch(request)

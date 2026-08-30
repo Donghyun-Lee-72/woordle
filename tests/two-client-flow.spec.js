@@ -73,6 +73,15 @@ test('local two-client flow for overlay/input gating, timing, ranking, and secre
   await submitWord(pageA, sessionA.token, 'apple');
   await submitWord(pageB, sessionB.token, 'table');
 
+  const startStatus = await pageA.evaluate(async ({ code, token }) => {
+    const response = await fetch(`/api/rooms/${code}/start`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    return response.status;
+  }, { code, token: sessionA.token });
+  expect(startStatus).toBe(200);
+
   const overlayA = pageA.locator('.start-overlay');
   const overlayB = pageB.locator('.start-overlay');
   const inputA = pageA.locator('.guess-form input');

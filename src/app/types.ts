@@ -27,6 +27,17 @@ export interface GuessView {
   states: TileState[];
 }
 
+export interface RoundResult {
+  seatId: string;
+  name: string;
+  answerOwnerName: string;
+  answer: string;
+  guesses: GuessView[];
+  outcome: "solved" | "exhausted";
+  finishElapsedMs: number | null;
+  rank: number | null;
+}
+
 export interface RoomView {
   code: string;
   phase: RoomPhase;
@@ -38,6 +49,7 @@ export interface RoomView {
   guesses: GuessView[];
   answerLength: number;
   winnerCount: number;
+  results?: RoundResult[];
 }
 
 export interface Session {

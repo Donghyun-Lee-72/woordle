@@ -21,7 +21,8 @@ flowchart LR
 - 생성, 참여, 로비, 보드, 결과 화면을 렌더링한다.
 - 상태 변경은 Hibernation WebSocket의 좌석별 snapshot으로 받는다.
 - WebSocket이 닫힌 동안에만 5초 snapshot 복구를 허용한다.
-- 정답, 다른 플레이어의 추측, 전체 배정표를 저장하지 않는다.
+- 진행 중에는 정답, 다른 플레이어의 추측, 전체 배정표를 받지 않는다.
+- 종료 snapshot은 로컬 최근 기록에 최대 20판까지 저장한다.
 
 ### Python Worker
 
@@ -34,7 +35,7 @@ flowchart LR
 ### Room Durable Object
 
 - 하나의 4자리 방 코드에 대한 유일한 상태 권위자다.
-- 정원, 임시 좌석, 준비 상태, 비밀 단어, 배정, 추측, 종료를 직렬 처리한다.
+- 정원 변경, 임시 좌석, 준비 상태, 방장 시작, 비밀 단어, 배정, 추측, 종료와 다음 판 초기화를 직렬 처리한다.
 - storage에 복구 가능한 상태를 기록한다.
 - Hibernation WebSocket을 수용하고 좌석별 공개 snapshot만 브로드캐스트한다.
 - 라운드별 `roundId`를 생성해 모든 좌석 snapshot에 노출한다.

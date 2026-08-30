@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Copy, Minus, Plus, QuestionMark, UsersThree } from "@phosphor-icons/react";
-import type { Language, RoomView, Session } from "./types";
+import type { Language, RoomView, RoundResult, Session, TileState } from "./types";
 import { api, ApiError } from "./api";
 import { HelpDialog } from "./components/HelpDialog";
 import { clampFiniteNumber, formatElapsed, MAX_GUESS_ELAPSED_MS } from "./timing";
 import { useRoomSocket } from "./useRoomSocket";
+import { inspectWord } from "./wordInput";
 
-type HomeMode = "home" | "create" | "join";
+type HomeMode = "home" | "create" | "join" | "history";
 const SESSION_KEY = "roundword-session";
 const ROUND_STORAGE_PREFIX = "roundword-round-start";
+const HISTORY_KEY = "roundword-history-v1";
 const START_REVEAL_MS = 1_200;
 
 function readSession(): Session | undefined {
@@ -21,6 +23,37 @@ interface RoundState {
   seatId: string;
   inputEnabledAtEpochMs: number;
   startedPerfMs: number;
+}
+
+interface SavedRound {
+  roundId: string;
+  roomCode: string;
+  playedAt: string;
+  language: Language;
+  tokenLength: number;
+  results: Array<Omit<RoundResult, "seatId">>;
+}
+
+function readHistory(): SavedRound[] {
+  try {
+    const value = JSON.parse(localStorage.getItem(HISTORY_KEY) ?? "[]") as unknown;
+    return Array.isArray(value) ? value as SavedRound[] : [];
+  } catch { return []; }
+}
+
+function saveFinishedRound(room: RoomView): SavedRound[] {
+  const history = readHistory();
+  if (room.phase !== "finished" || !room.roundId || !room.results || history.some((item) => item.roundId === room.roundId)) return history;
+  const next = [{
+    roundId: room.roundId,
+    roomCode: room.code,
+    playedAt: new Date().toISOString(),
+    language: room.config.language,
+    tokenLength: room.config.tokenLength,
+    results: room.results.map(({ seatId: _seatId, ...result }) => result),
+  }, ...history].slice(0, 20);
+  try { localStorage.setItem(HISTORY_KEY, JSON.stringify(next)); } catch { /* Ignore storage failures. */ }
+  return next;
 }
 
 function roundStorageKey(code: string, seatId: string, roundId: string): string {
@@ -77,6 +110,29 @@ function StandingRow({ rank, outcome, elapsedMs, name }: { rank: number | null; 
   );
 }
 
+const KOREAN_KEYS = [[..."ㄱㄴㄷㄹㅁㅂㅅ"], [..."ㅇㅈㅊㅋㅌㅍㅎ"], [..."ㅏㅑㅓㅕㅗㅛㅜㅠㅡㅣ"]];
+const ENGLISH_KEYS = [[..."QWERTYUIOP"], [..."ASDFGHJKL"], [..."ZXCVBNM"]];
+const STATE_PRIORITY: Record<TileState, number> = { absent: 1, present: 2, correct: 3 };
+
+function UsedKeyboard({ room }: { room: RoomView }) {
+  const states = new Map<string, TileState>();
+  for (const guess of room.guesses) guess.tokens.forEach((token, index) => {
+    const key = token.toUpperCase();
+    const state = guess.states[index];
+    if (!states.has(key) || STATE_PRIORITY[state] > STATE_PRIORITY[states.get(key)!]) states.set(key, state);
+  });
+  const rows = room.config.language === "ko" ? KOREAN_KEYS : ENGLISH_KEYS;
+  return <div className="used-keyboard" aria-label="사용한 글자 상태">{rows.map((row, index) => <div className="key-row" key={index}>{row.map((key) => <span className={`key ${states.get(key) ?? "unused"}`} key={key}>{key}</span>)}</div>)}</div>;
+}
+
+function ResultDetails({ results }: { results: RoundResult[] }) {
+  return <section className="round-results"><h2>이번 판 기록</h2>{[...results].sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999)).map((result) => <article className="result-card" key={result.seatId}>
+    <div><strong>{result.name}</strong><span>{result.outcome === "solved" ? `#${result.rank} · ${result.finishElapsedMs == null ? "기록 없음" : formatElapsed(result.finishElapsedMs)}` : "DNF"}</span></div>
+    <p><b>{result.answerOwnerName}</b>이 낸 단어 <strong>{result.answer}</strong></p>
+    <p className="result-guesses">{result.guesses.length ? result.guesses.map((guess) => guess.word).join(" → ") : "추측 기록 없음"}</p>
+  </article>)}</section>;
+}
+
 export function App() {
   const [mode, setMode] = useState<HomeMode>("home");
   const [name, setName] = useState("");
@@ -95,6 +151,7 @@ export function App() {
   const [roundState, setRoundState] = useState<RoundState | null>(null);
   const [activeElapsedMs, setActiveElapsedMs] = useState(0);
   const [showStartOverlay, setShowStartOverlay] = useState(false);
+  const [history, setHistory] = useState<SavedRound[]>(readHistory);
   const revealTimerRef = useRef<number | undefined>(undefined);
   const previousRoomRef = useRef<RoomView | undefined>(undefined);
   const roundStateRef = useRef<RoundState | null>(null);
@@ -116,6 +173,8 @@ export function App() {
   const displayElapsedMs = self?.isFinished && self.finishElapsedMs !== null ? self.finishElapsedMs : activeElapsedMs;
   const nowCanType = room?.phase === "playing" && self && !self.isFinished && roundState !== null && Date.now() >= roundState.inputEnabledAtEpochMs;
   const showStandings = room?.phase === "finished" || room?.players.some((player) => player.outcome !== "playing");
+  const inputInspection = useMemo(() => room ? inspectWord(word, room.config.language, room.config.tokenLength) : { valid: false, message: "" }, [room, word]);
+  const allReady = room?.players.length !== 0 && room?.players.every((player) => player.isReady);
 
   const clearRevealTimer = useCallback(() => {
     if (revealTimerRef.current !== undefined) {
@@ -185,6 +244,7 @@ export function App() {
   const applyRoom = useCallback((next: RoomView) => {
     computeRoundState(next);
     previousRoomRef.current = next;
+    if (next.phase === "finished") setHistory(saveFinishedRound(next));
     setRoom(next);
   }, [computeRoundState]);
   const showSocketError = useCallback((message: string) => setError(message), []);
@@ -222,6 +282,9 @@ export function App() {
   });
 
   const submitWord = () => session && perform(async () => { applyRoom(await api.word(session, word)); setWord(""); });
+  const startRound = () => session && perform(async () => applyRoom(await api.start(session)));
+  const nextRound = () => session && perform(async () => { applyRoom(await api.nextRound(session)); setWord(""); });
+  const changePlayerLimit = (next: number) => session && perform(async () => applyRoom(await api.playerLimit(session, next)));
   const elapsedForNextGuess = () => {
     if (!roundState) return 0;
     return Math.min(MAX_GUESS_ELAPSED_MS, Math.max(0, Math.floor(performance.now() - roundState.startedPerfMs)));
@@ -273,9 +336,11 @@ export function App() {
             <p>2명부터 9명까지. 한글 자모와 영어 글자로 함께 즐기는 실시간 워들.</p>
           </div>
 
-          {mode === "home" && <div className="actions"><button className="primary" onClick={() => setMode("create")}>방 만들기</button><button className="secondary" onClick={() => setMode("join")}>코드로 참여하기</button></div>}
+          {mode === "home" && <div className="actions"><button className="primary" onClick={() => setMode("create")}>방 만들기</button><button className="secondary" onClick={() => setMode("join")}>코드로 참여하기</button>{history.length > 0 && <button className="text-button" onClick={() => setMode("history")}>이 기기의 지난 기록 {history.length}개</button>}</div>}
 
-          {mode !== "home" && (
+          {mode === "history" && <section className="history-panel"><button type="button" className="back-link" onClick={() => setMode("home")}>← 처음으로</button><h2>지난 기록</h2><p className="muted">이 브라우저에 최근 20판까지 저장돼요.</p>{history.map((item) => <article className="history-round" key={item.roundId}><div><strong>{new Date(item.playedAt).toLocaleString()}</strong><span>방 {item.roomCode} · {item.language === "ko" ? `자모 ${item.tokenLength}개` : `${item.tokenLength} letters`}</span></div>{item.results.map((result, index) => <p key={`${result.name}-${index}`}>{result.rank == null ? "—" : `#${result.rank}`} {result.name} · {result.answer} · {result.outcome === "solved" && result.finishElapsedMs != null ? formatElapsed(result.finishElapsedMs) : "DNF"}</p>)}</article>)}</section>}
+
+          {(mode === "create" || mode === "join") && (
             <form className="form-panel" onSubmit={(event) => { event.preventDefault(); void (mode === "create" ? createRoom() : joinRoom()); }}>
               <button type="button" className="back-link" onClick={() => setMode("home")}>← 처음으로</button>
               <h2>{mode === "create" ? "새 방 만들기" : "방에 참여하기"}</h2>
@@ -299,8 +364,8 @@ export function App() {
         <section className="room-panel">
           <div className="room-heading"><p className="kicker">대기실</p><h1>친구를 초대하세요</h1><button className="room-code" type="button" onClick={async () => { await navigator.clipboard.writeText(room.code); setCopied(true); window.setTimeout(() => setCopied(false), 1400); }}><span>{room.code}</span>{copied ? <Check size={20} weight="bold" /> : <Copy size={20} />}</button><p>{copied ? "복사했어요" : "코드를 눌러 복사"}</p></div>
           <div className="lobby-grid">
-            <div className="participants"><div className="section-title"><h2>참가자</h2><span><UsersThree size={18} /> {room.players.length}/{room.config.playerLimit}</span></div>{room.players.map((player) => <div className="player-row" key={player.seatId}><span className="avatar">{player.name.slice(0, 1).toUpperCase()}</span><strong>{player.name}{player.isHost && <small>방장</small>}</strong><span className={player.isReady ? "ready" : "waiting"}>{player.isReady ? "준비됨" : "입장"}</span></div>)}</div>
-            <form className="word-entry" onSubmit={(event) => { event.preventDefault(); void submitWord(); }}><div><p className="kicker">나만 보여요</p><h2>{self?.isReady ? "단어를 바꿀까요?" : "내 단어를 정하세요"}</h2><p>{room.config.language === "ko" ? `${room.config.tokenLength}개 기본 자모인 사전 단어` : `${room.config.tokenLength}글자인 영어 사전 단어`}</p></div><label><span>비밀 단어</span><input value={word} autoCapitalize="none" autoComplete="off" placeholder={room.config.language === "ko" ? "예: 사과" : "e.g. apple"} onChange={(event) => setWord(event.target.value)} /></label>{error && <p className="error" role="alert">{error}</p>}<button className="primary" disabled={busy || !word.trim()}>{busy ? "확인 중..." : self?.isReady ? "단어 바꾸기" : "이 단어로 준비"}</button><p className="muted">방이 가득 차고 모두 준비하면 자동으로 시작해요.</p></form>
+            <div className="participants"><div className="section-title"><h2>참가자</h2><span><UsersThree size={18} /> {room.players.length}/{room.config.playerLimit}</span></div>{room.players.map((player) => <div className="player-row" key={player.seatId}><span className="avatar">{player.name.slice(0, 1).toUpperCase()}</span><strong>{player.name}{player.isHost && <small>방장</small>}</strong><span className={player.isReady ? "ready" : "waiting"}>{player.isReady ? "준비됨" : "입장"}</span></div>)}{self?.isHost && <div className="lobby-controls"><Stepper label="참가 정원" value={room.config.playerLimit} min={Math.max(2, room.players.length)} max={9} suffix="명" onChange={(next) => { void changePlayerLimit(next); }} /><button className="primary" type="button" disabled={busy || room.players.length < 2 || !allReady} onClick={() => { void startRound(); }}>{busy ? "처리 중..." : "게임 시작"}</button><p className="muted">정원이 차지 않아도 현재 참가자 전원이 준비하면 시작할 수 있어요.</p></div>}</div>
+            <form className="word-entry" onSubmit={(event) => { event.preventDefault(); void submitWord(); }}><div><p className="kicker">나만 보여요</p><h2>{self?.isReady ? "단어를 바꿀까요?" : "내 단어를 정하세요"}</h2><p>{room.config.language === "ko" ? `${room.config.tokenLength}개 기본 자모인 사전 단어` : `${room.config.tokenLength}글자인 영어 사전 단어`}</p></div><label><span>비밀 단어</span><input value={word} autoCapitalize="none" autoComplete="off" placeholder={room.config.language === "ko" ? "예: 사과" : "e.g. apple"} onChange={(event) => setWord(event.target.value)} /></label>{inputInspection.message && <p className={inputInspection.valid ? "input-ok" : "input-hint"}>{inputInspection.message}</p>}{error && <p className="error" role="alert">{error}</p>}<button className="primary" disabled={busy || !inputInspection.valid}>{busy ? "사전 확인 중..." : self?.isReady ? "단어 바꾸기" : "이 단어로 준비"}</button><p className="muted">입력 형식과 길이는 이 기기에서 바로 확인하고, 사전 등재 여부만 서버에서 확인해요.</p></form>
           </div>
         </section>
       )}
@@ -319,8 +384,9 @@ export function App() {
             )}
           </div>
           <Board room={room} />
-          {!self?.isFinished && room.phase === "playing" && <form className="guess-form" onSubmit={(event) => { event.preventDefault(); void submitGuess(); }}><label><span>추측 단어</span><input value={word} disabled={!nowCanType} autoFocus autoComplete="off" autoCapitalize="none" placeholder={room.config.language === "ko" ? "사전에 있는 단어" : "dictionary word"} onChange={(event) => setWord(event.target.value)} /></label>{error && <p className="error" role="alert">{error}</p>}<button className="primary" disabled={busy || !word.trim() || !nowCanType}>{busy ? "확인 중..." : "확인"}</button></form>}
-          {(self?.isFinished || room.phase === "finished") && <div className="finish-actions"><p>{room.phase === "finished" ? "모든 참가자가 게임을 마쳤어요." : "확정된 기록은 순위표에 바로 반영돼요."}</p><button className="secondary" type="button" onClick={leaveLocal}>홈으로 나가기</button></div>}
+          {room.phase === "playing" && <UsedKeyboard room={room} />}
+          {!self?.isFinished && room.phase === "playing" && <form className="guess-form" onSubmit={(event) => { event.preventDefault(); void submitGuess(); }}><label><span>추측 단어</span><input value={word} disabled={!nowCanType} autoFocus autoComplete="off" autoCapitalize="none" placeholder={room.config.language === "ko" ? "사전에 있는 단어" : "dictionary word"} onChange={(event) => setWord(event.target.value)} /></label>{inputInspection.message && <p className={inputInspection.valid ? "input-ok" : "input-hint"}>{inputInspection.message}</p>}{error && <p className="error" role="alert">{error}</p>}<button className="primary" disabled={busy || !inputInspection.valid || !nowCanType}>{busy ? "사전 확인 중..." : "확인"}</button></form>}
+          {(self?.isFinished || room.phase === "finished") && <div className="finish-actions"><p>{room.phase === "finished" ? "결과를 이 브라우저의 지난 기록에 저장했어요." : "확정된 기록은 순위표에 바로 반영돼요."}</p>{room.phase === "finished" && self?.isHost && <button className="primary" type="button" disabled={busy} onClick={() => { void nextRound(); }}>같은 멤버로 다음 판</button>}<button className="secondary" type="button" onClick={leaveLocal}>홈으로 나가기</button></div>}
           {showStandings && (
             <section className="standings" aria-live="polite">
               <h2>순위</h2>
@@ -329,6 +395,7 @@ export function App() {
               </ul>
             </section>
           )}
+          {room.phase === "finished" && room.results && <ResultDetails results={room.results} />}
         </section>
       )}
       <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />

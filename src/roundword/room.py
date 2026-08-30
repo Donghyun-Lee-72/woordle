@@ -37,7 +37,7 @@ class Room(DurableObject):
 
     Public RPC methods return JSON strings so the boundary between Python and
     the Workers runtime remains explicit and easy to inspect. Secret answers,
-    full assignments, and other seats' guesses never appear in client views.
+    full assignments, and other seats' guesses appear only after the round ends.
     """
 
     async def _load(self) -> RoomState | None:
@@ -267,7 +267,7 @@ class Room(DurableObject):
         return self._result(self._public_view(room, self_seat))
 
     async def submit_word(self, token: str, word: str, tokens: list[str]) -> str:
-        """Store a validated secret and start once every seat is ready."""
+        """Store a validated secret while the party waits for the host."""
         room = await self._load()
         if not room:
             return self._result(
@@ -280,12 +280,88 @@ class Room(DurableObject):
             return self._result({"error": "지금은 단어를 바꿀 수 없어요."}, 409)
         self_seat.word = word
         self_seat.tokens = tokens
-        if len(room.seats) == room.config.player_limit and all(seat.tokens for seat in room.seats):
-            assignment = random_derangement(len(room.seats))
-            for index, seat in enumerate(room.seats):
-                seat.answer_seat_id = room.seats[assignment[index]].seat_id
-            room.phase = "playing"
-            room.round_id = uuid.uuid4().hex
+        room.last_activity_at = self._now_ms()
+        await self._save(room)
+        await self._broadcast(room)
+        return self._result(self._public_view(room, self_seat))
+
+    async def set_player_limit(self, token: str, player_limit: int) -> str:
+        """Let the host change the lobby capacity without removing participants."""
+        room = await self._load()
+        if not room:
+            return self._result(
+                {"error": "만료되었거나 존재하지 않는 방이에요.", "code": "ROOM_NOT_FOUND"}, 404
+            )
+        self_seat = self._authenticate(room, token)
+        if not self_seat:
+            return self._result({"error": "세션이 유효하지 않아요."}, 401)
+        if self_seat is not room.seats[0]:
+            return self._result({"error": "방장만 정원을 바꿀 수 있어요."}, 403)
+        if room.phase != "lobby":
+            return self._result({"error": "대기실에서만 정원을 바꿀 수 있어요."}, 409)
+        if not 2 <= player_limit <= 9:
+            return self._result({"error": "참가 정원은 2명부터 9명까지예요."}, 400)
+        if player_limit < len(room.seats):
+            return self._result({"error": "현재 참가자 수보다 정원을 줄일 수 없어요."}, 409)
+        room.config.player_limit = player_limit
+        room.last_activity_at = self._now_ms()
+        await self._save(room)
+        await self._broadcast(room)
+        return self._result(self._public_view(room, self_seat))
+
+    async def start_round(self, token: str) -> str:
+        """Start when the host confirms that every current participant is ready."""
+        room = await self._load()
+        if not room:
+            return self._result(
+                {"error": "만료되었거나 존재하지 않는 방이에요.", "code": "ROOM_NOT_FOUND"}, 404
+            )
+        self_seat = self._authenticate(room, token)
+        if not self_seat:
+            return self._result({"error": "세션이 유효하지 않아요."}, 401)
+        if self_seat is not room.seats[0]:
+            return self._result({"error": "방장만 게임을 시작할 수 있어요."}, 403)
+        if room.phase != "lobby":
+            return self._result({"error": "이미 시작한 게임이에요."}, 409)
+        if len(room.seats) < 2:
+            return self._result({"error": "두 명 이상 모여야 시작할 수 있어요."}, 409)
+        if not all(seat.tokens for seat in room.seats):
+            return self._result({"error": "모든 참가자가 단어를 정해야 해요."}, 409)
+        assignment = random_derangement(len(room.seats))
+        for index, seat in enumerate(room.seats):
+            seat.answer_seat_id = room.seats[assignment[index]].seat_id
+        room.phase = "playing"
+        room.round_id = uuid.uuid4().hex
+        room.last_activity_at = self._now_ms()
+        await self._save(room)
+        await self._broadcast(room)
+        return self._result(self._public_view(room, self_seat))
+
+    async def next_round(self, token: str) -> str:
+        """Return the same party to the lobby with fresh round-scoped state."""
+        room = await self._load()
+        if not room:
+            return self._result(
+                {"error": "만료되었거나 존재하지 않는 방이에요.", "code": "ROOM_NOT_FOUND"}, 404
+            )
+        self_seat = self._authenticate(room, token)
+        if not self_seat:
+            return self._result({"error": "세션이 유효하지 않아요."}, 401)
+        if self_seat is not room.seats[0]:
+            return self._result({"error": "방장만 다음 판을 준비할 수 있어요."}, 403)
+        if room.phase != "finished":
+            return self._result({"error": "게임이 끝난 뒤 다음 판을 시작할 수 있어요."}, 409)
+        for seat in room.seats:
+            seat.word = None
+            seat.tokens = None
+            seat.answer_seat_id = None
+            seat.guesses = []
+            seat.finished = False
+            seat.solved = False
+            seat.last_elapsed_ms = None
+            seat.finish_elapsed_ms = None
+        room.phase = "lobby"
+        room.round_id = None
         room.last_activity_at = self._now_ms()
         await self._save(room)
         await self._broadcast(room)
