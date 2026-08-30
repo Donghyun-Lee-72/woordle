@@ -39,7 +39,7 @@ RoundWord는 계정, 영구 참가자 ID, 교차 파티 프로필을 만들지 �
 
 ## 외부 사전 제공자 공개
 
-운영 검증 시 비밀 단어와 추측 단어는 공개 Wikimedia Wiktionary에 전송된다. 한국어 단어는 `ko.wiktionary.org`, 영어 단어는 `en.wiktionary.org`에 POST하며, 전송 내용은 그 단어와 Action API 검증 매개변수뿐이다. 방 코드, 표시 이름, resume token, socket ticket, 다른 방 데이터는 이 요청에 포함하지 않는다. 응답과 검증 결과는 캐시하거나 장기 보관하지 않는다.
+운영 검증 시 비밀 단어와 추측 단어는 외부 사전에 전송된다. `STDICT_API_KEY`가 설정된 환경의 한국어 단어는 국립국어원 표준국어대사전 Open API에, 영어 단어는 `en.wiktionary.org`에 전송한다. 전송 내용은 해당 단어와 사전 검색 매개변수뿐이며 방 코드, 표시 이름, resume token, socket ticket, 다른 방 데이터는 포함하지 않는다. 표준국어대사전의 뜻풀이·용례·멀티미디어는 사용하지 않으며 응답과 검증 결과를 캐시하거나 장기 보관하지 않는다.
 
 ## 결과와 공개 시점
 

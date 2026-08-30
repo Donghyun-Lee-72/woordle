@@ -175,6 +175,8 @@ fieldset { margin: 0; padding: 0; border: 0; display: grid; gap: 8px; }
 .tile-example .tile { width: 48px; }
 .rule-note { display: grid; gap: 7px; padding: 17px; border-radius: 13px; background: color-mix(in srgb, var(--accent) 22%, var(--surface)); font-size: 14px; }
 .help-sheet > .muted { margin-bottom: 0; }
+.dictionary-credit { margin-top: 44px; color: var(--muted); font-size: 11px; text-align: center; }
+.dictionary-credit a { color: inherit; }
 
 @media (max-width: 720px) {
   .app-shell { padding: 0 18px 40px; }

@@ -102,9 +102,19 @@ class Default(WorkerEntrypoint):
         if room_status >= 400:
             return _json_response(room_payload, room_status)
         body = await _request_json(request)
+
+        async def dictionary_validator(value, language, expected_length):
+            key = getattr(self.env, "STDICT_API_KEY", None)
+            return await validate_dictionary_word(
+                value,
+                language,
+                expected_length,
+                str(key) if key else None,
+            )
+
         try:
             validated, elapsed_ms = await validate_action_input(
-                body, room_payload, action, validate_dictionary_word
+                body, room_payload, action, dictionary_validator
             )
         except ValueError as error:
             return _json_response({"error": str(error)}, 400)
@@ -136,14 +146,17 @@ class Default(WorkerEntrypoint):
             method = request.method.upper()
 
             if path == "/api/health" and method == "GET":
+                has_stdict = bool(getattr(self.env, "STDICT_API_KEY", None))
                 return _json_response(
                     {
                         "ok": True,
                         "service": "roundword-python",
                         "dictionary": {
-                            "provider": "wikimedia-wiktionary",
-                            "hosts": {"ko": "ko.wiktionary.org", "en": "en.wiktionary.org"},
-                            "transport": "POST",
+                            "providers": {
+                                "ko": "stdict.korean.go.kr" if has_stdict else "ko.wiktionary.org",
+                                "en": "en.wiktionary.org",
+                            },
+                            "transport": {"ko": "GET" if has_stdict else "POST", "en": "POST"},
                             "cache": "none",
                         },
                     }

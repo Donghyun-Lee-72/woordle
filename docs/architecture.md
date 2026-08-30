@@ -9,7 +9,7 @@ flowchart LR
     Browser[React browser client] -->|Static files and HTTPS commands| Worker[Python Worker]
     Browser <-->|WebSocket events| Room[Room Durable Object]
     Worker -->|Validated state command| Room
-    Worker -->|POST exact title check| Ko[ko.wiktionary.org]
+    Worker -->|GET exact headword check| Ko[stdict.korean.go.kr]
     Worker -->|POST exact title check| En[en.wiktionary.org]
     Room --> Storage[Durable Object storage]
 ```
@@ -28,7 +28,7 @@ flowchart LR
 
 - 공개 HTTP API를 라우팅한다.
 - 이름, 방 설정, 단어 형식을 검증한다.
-- 언어별 Wikimedia Wiktionary Action API로 단어를 검증한다. 정확한 page title과 정확한 `== 한국어 ==`/`==English==` marker를 함께 요구한다.
+- 한국어는 키가 설정되면 국립국어원 표준국어대사전 Open API의 정확한 표제어로 검증하고, 영어는 Wikimedia Wiktionary의 정확한 page title과 `==English==` marker를 요구한다.
 - 검증 완료된 정규화 단어와 토큰만 Room Durable Object에 넘긴다.
 - 사전 키와 resume token을 응답·로그에 노출하지 않는다.
 
@@ -68,7 +68,7 @@ Ticket 원문은 ticket 발급 응답과 upgrade subprotocol에만 있고, Durab
 
 ## 외부 사전 경계
 
-단어 제출마다 Worker는 해당 단어와 고정된 Action API 매개변수만 Wiktionary에 POST한다. 요청당 timeout을 두고 최대 한 번만 재시도한다. timeout, 5xx, 잘못된 JSON은 `DictionaryUnavailable`으로 분리해 HTTP 503으로 반환한다. 확인된 부재 또는 언어 marker 불일치는 HTTP 400이다. room word가 만료 뒤 사라지도록 사전 결과는 module, Durable Object, KV 어느 곳에도 캐시하지 않는다.
+단어 제출마다 Worker는 해당 단어와 고정된 검색 매개변수만 선택된 사전에 전송한다. 한국어 표준국어대사전 응답에서는 정확한 표제어 존재만 읽고 뜻풀이·용례·멀티미디어는 사용하지 않는다. 요청당 timeout을 두고 최대 한 번만 재시도한다. timeout, 5xx, 잘못된 JSON은 `DictionaryUnavailable`으로 분리해 HTTP 503으로 반환한다. 확인된 부재 또는 정확한 표제어 불일치는 HTTP 400이다. room word가 만료 뒤 사라지도록 사전 결과는 module, Durable Object, KV 어느 곳에도 캐시하지 않는다.
 
 ## Python 런타임 주의점
 

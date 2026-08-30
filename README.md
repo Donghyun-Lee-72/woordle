@@ -52,7 +52,9 @@ npm run dev:edge
 
 ## 사전 검증
 
-운영 단어와 추측은 Worker가 공개 Wikimedia Wiktionary Action API로 검증한다. 한국어는 `ko.wiktionary.org`, 영어는 `en.wiktionary.org`에 각각 POST하며, 정확한 표제어와 실제 최상위 언어 구획 `== 한국어 ==` 또는 `==English==`를 모두 확인한다. 요청에는 단어와 Action API 매개변수만 들어가며 방 코드, 이름, resume token은 보내지 않는다. 응답은 저장하거나 캐시하지 않는다. 작은 내장 seed 단어만 로컬 개발용 빠른 경로로 남아 있다.
+운영 단어와 추측은 Worker가 외부 사전으로 검증한다. `STDICT_API_KEY`가 설정된 운영 환경의 한국어는 국립국어원 표준국어대사전 Open API에서 정확한 표제어만 확인한다. 영어는 공개 Wikimedia Wiktionary Action API에서 정확한 표제어와 `==English==` 구획을 확인한다. 요청에는 단어와 사전 API 매개변수만 들어가며 방 코드, 이름, resume token은 보내지 않는다. 뜻풀이·용례·멀티미디어는 사용하지 않고 응답은 저장하거나 캐시하지 않는다. 키가 없는 로컬 개발 환경은 한국어 Wiktionary와 작은 내장 seed를 사용한다.
+
+한국어 사전 자료의 출처는 국립국어원 표준국어대사전이며 [CC BY-SA 2.0 KR](https://creativecommons.org/licenses/by-sa/2.0/kr/)에 따라 이용한다.
 
 ## 검증
 

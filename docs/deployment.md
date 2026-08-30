@@ -77,6 +77,14 @@ uv run pywrangler deploy --env ""
 
 `production` keeps current defaults and does not use the staging TTL overrides.
 
+Production Korean dictionary validation requires the official API key as an encrypted Worker secret:
+
+```bash
+uv run pywrangler secret put STDICT_API_KEY --env ""
+```
+
+Do not place the key in `wrangler.jsonc`, browser code, repository files, or logs.
+
 ## 4) Version inspection and rollback
 
 Inspect worker versions before/after release:

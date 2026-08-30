@@ -1,4 +1,4 @@
-"""Stateless production dictionary validation through Wikimedia Wiktionary."""
+"""Stateless dictionary validation through official and public providers."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ WIKTIONARY_HOSTS = {
     "ko": "https://ko.wiktionary.org/w/api.php",
     "en": "https://en.wiktionary.org/w/api.php",
 }
+STDICT_ENDPOINT = "https://stdict.korean.go.kr/api/search.do"
 # Exact level-2 heading markers for the supported language sections.
 _LANGUAGE_MARKER_PATTERNS = {
     "ko": re.compile(r"(?m)^[ \t]*==\s*한국어\s*==[ \t]*$"),
@@ -121,7 +122,7 @@ EN_DEVELOPMENT_SEED = frozenset(
 
 
 class DictionaryUnavailable(Exception):
-    """Wiktionary could not give a trustworthy answer; clients should retry later."""
+    """The selected dictionary could not give a trustworthy answer."""
 
 
 class _RetriableDictionaryUnavailable(DictionaryUnavailable):
@@ -139,7 +140,7 @@ class ValidatedWord:
 
     word: str
     tokens: list[str]
-    source: Literal["wiktionary", "development-seed"]
+    source: Literal["stdict", "wiktionary", "development-seed"]
 
 
 def _wiktionary_form(word: str) -> str:
@@ -156,6 +157,47 @@ def _wiktionary_form(word: str) -> str:
             "rvlimit": "1",
         }
     )
+
+
+def _stdict_url(word: str, key: str) -> str:
+    """Build the official exact-headword search URL used only inside the Worker."""
+    query = urlencode(
+        {
+            "key": key,
+            "q": word,
+            "req_type": "json",
+            "advanced": "y",
+            "target": "1",
+            "method": "exact",
+            "type1": "word",
+            "num": "10",
+        }
+    )
+    return f"{STDICT_ENDPOINT}?{query}"
+
+
+def _has_exact_stdict_entry(payload: object, word: str) -> bool:
+    """Accept only a returned headword that normalizes exactly to the submitted word."""
+    if not isinstance(payload, dict) or "error" in payload:
+        raise DictionaryUnavailable("Standard Korean Dictionary returned an invalid response.")
+    channel = payload.get("channel")
+    if not isinstance(channel, dict):
+        raise DictionaryUnavailable("Standard Korean Dictionary returned an invalid response.")
+    total = channel.get("total")
+    if not isinstance(total, int):
+        raise DictionaryUnavailable("Standard Korean Dictionary returned an invalid response.")
+    if total == 0:
+        return False
+    items = channel.get("item", [])
+    if isinstance(items, dict):
+        items = [items]
+    if not isinstance(items, list):
+        raise DictionaryUnavailable("Standard Korean Dictionary returned an invalid response.")
+    for item in items:
+        candidate = item.get("word") if isinstance(item, dict) else None
+        if isinstance(candidate, str) and re.sub(r"[\s\-^]", "", candidate) == word:
+            return True
+    return False
 
 
 def _has_exact_entry(payload: object, word: str, language: Literal["ko", "en"]) -> bool:
@@ -232,15 +274,71 @@ async def _exists_in_wiktionary(word: str, language: Literal["ko", "en"]) -> boo
     raise AssertionError("unreachable")
 
 
+async def _query_stdict_once(word: str, key: str) -> bool:
+    """GET one exact Korean headword without exposing the API key to the browser."""
+    from js import AbortSignal, Object, fetch
+    from pyodide.ffi import to_js
+
+    options = to_js(
+        {
+            "method": "GET",
+            "headers": to_js(
+                {"user-agent": WIKTIONARY_USER_AGENT},
+                dict_converter=Object.fromEntries,
+            ),
+            "signal": AbortSignal.timeout(WIKTIONARY_TIMEOUT_MS),
+        },
+        dict_converter=Object.fromEntries,
+    )
+    try:
+        response = await fetch(_stdict_url(word, key), options)
+    except Exception as error:
+        raise _RetriableDictionaryUnavailable(
+            "Standard Korean Dictionary is unavailable."
+        ) from error
+
+    status = _response_status(response)
+    if status is not None:
+        if status >= 500:
+            raise _RetriableDictionaryUnavailable("Standard Korean Dictionary is unavailable.")
+        if status >= 400:
+            raise DictionaryUnavailable("Standard Korean Dictionary is unavailable.")
+    elif not getattr(response, "ok", True):
+        raise DictionaryUnavailable("Standard Korean Dictionary is unavailable.")
+
+    try:
+        payload = json.loads(await response.text())
+    except (TypeError, ValueError, json.JSONDecodeError) as error:
+        raise DictionaryUnavailable("Standard Korean Dictionary returned invalid JSON.") from error
+    return _has_exact_stdict_entry(payload, word)
+
+
+async def _exists_in_stdict(word: str, key: str) -> bool:
+    for attempt in range(WIKTIONARY_ATTEMPTS):
+        try:
+            return await _query_stdict_once(word, key)
+        except _RetriableDictionaryUnavailable:
+            if attempt + 1 == WIKTIONARY_ATTEMPTS:
+                raise
+    raise AssertionError("unreachable")
+
+
 async def validate_dictionary_word(
-    value: str, language: Literal["ko", "en"], expected_length: int
+    value: str,
+    language: Literal["ko", "en"],
+    expected_length: int,
+    stdict_key: str | None = None,
 ) -> ValidatedWord:
-    """Normalize and length-check first, then use a deterministic seed or Wiktionary."""
+    """Normalize and length-check before using the configured dictionary provider."""
     word = normalize_word(value, language)
     tokens = tokenize_word(word, language)
     if len(tokens) != expected_length:
         unit = "자모" if language == "ko" else "글자"
         raise ValueError(f"{expected_length}개 {unit}인 단어가 필요해요.")
+    if language == "ko" and stdict_key:
+        if not await _exists_in_stdict(word, stdict_key):
+            raise ValueError("사전에 없는 단어예요!")
+        return ValidatedWord(word, tokens, "stdict")
     seed = KO_DEVELOPMENT_SEED if language == "ko" else EN_DEVELOPMENT_SEED
     if word in seed:
         return ValidatedWord(word, tokens, "development-seed")

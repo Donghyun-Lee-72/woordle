@@ -2,7 +2,7 @@ import asyncio
 import json
 import sys
 import types
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 
@@ -10,6 +10,8 @@ from roundword.dictionary import (
     DictionaryUnavailable,
     _exists_in_wiktionary,
     _has_exact_entry,
+    _has_exact_stdict_entry,
+    _query_stdict_once,
     _query_wiktionary_once,
     validate_dictionary_word,
 )
@@ -54,6 +56,16 @@ def test_exact_title_and_language_marker_are_both_required():
     assert not _has_exact_entry(
         {"query": {"pages": [{"title": "house", "missing": True}]}}, "house", "en"
     )
+
+
+def test_stdict_requires_an_exact_returned_headword():
+    assert _has_exact_stdict_entry({"channel": {"total": 1, "item": [{"word": "나^무"}]}}, "나무")
+    assert not _has_exact_stdict_entry(
+        {"channel": {"total": 1, "item": [{"word": "나무꾼"}]}}, "나무"
+    )
+    assert not _has_exact_stdict_entry({"channel": {"total": 0}}, "없는말")
+    with pytest.raises(DictionaryUnavailable):
+        _has_exact_stdict_entry({"error": {"error_code": "020"}}, "나무")
 
 
 def test_missing_dictionary_word_uses_plain_language(monkeypatch):
@@ -136,6 +148,42 @@ def test_wiktionary_request_is_post_and_discloses_only_title_and_api_parameters(
     assert parse_qs(options["body"])["titles"] == ["house"]
     assert len(to_js_calls) == 2
     assert all(call[1].get("dict_converter") == dict_converter_marker for call in to_js_calls)
+
+
+def test_stdict_request_is_exact_get_and_keeps_key_out_of_request_body(monkeypatch):
+    calls, _, _ = _install_worker_fetch(
+        monkeypatch,
+        _Response(True, json.dumps({"channel": {"total": 1, "item": [{"word": "나무"}]}})),
+    )
+    assert asyncio.run(_query_stdict_once("나무", "secret-key"))
+    url, options = calls[0]
+    query = parse_qs(urlparse(url).query)
+    assert urlparse(url).netloc == "stdict.korean.go.kr"
+    assert options["method"] == "GET"
+    assert "body" not in options
+    assert query == {
+        "key": ["secret-key"],
+        "q": ["나무"],
+        "req_type": ["json"],
+        "advanced": ["y"],
+        "target": ["1"],
+        "method": ["exact"],
+        "type1": ["word"],
+        "num": ["10"],
+    }
+
+
+def test_configured_stdict_is_used_for_korean_seed_words(monkeypatch):
+    calls = []
+
+    async def exists(word, key):
+        calls.append((word, key))
+        return True
+
+    monkeypatch.setattr("roundword.dictionary._exists_in_stdict", exists)
+    validated = asyncio.run(validate_dictionary_word("사과", "ko", 5, "secret-key"))
+    assert validated.source == "stdict"
+    assert calls == [("사과", "secret-key")]
 
 
 @pytest.mark.parametrize(

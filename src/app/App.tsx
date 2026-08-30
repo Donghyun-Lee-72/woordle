@@ -399,6 +399,7 @@ export function App() {
         </section>
       )}
       <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
+      <footer className="dictionary-credit">한국어 사전 자료: <a href="https://stdict.korean.go.kr" target="_blank" rel="noreferrer">국립국어원 표준국어대사전</a> · <a href="https://creativecommons.org/licenses/by-sa/2.0/kr/" target="_blank" rel="noreferrer">CC BY-SA 2.0 KR</a></footer>
     </main>
   );
 }
